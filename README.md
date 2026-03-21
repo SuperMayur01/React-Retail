@@ -26,17 +26,72 @@ cd react-retail
 npm install
 ```
 
-3. Start the development server:
+3. Start the JSON Server (in a separate terminal):
+
+```bash
+npm run json-server
+```
+
+4. Start the development server:
 
 ```bash
 npm run dev
 ```
 
-4. Open your browser at:
+5. Open your browser at:
 
 ```
 http://localhost:5173
 ```
+
+## API Endpoints
+
+The application interacts with the following API endpoints for data fetching and order submission:
+
+- **GET /products** - Fetch all products
+  - Expected Response: `200 OK` with JSON array of product objects:
+    ```json
+    [
+      {
+        "id": 1,
+        "name": "Product Name",
+        "price": 29.99,
+        "image": "/path/to/image.jpg",
+        "description": "Product description"
+      }
+    ]
+    ```
+
+- **GET /products/:id** - Fetch a single product by ID
+  - Expected Response: `200 OK` with JSON product object (same structure as above)
+
+- **POST /orders** - Submit an order
+  - Request Body:
+    ```json
+    {
+      "items": [
+        {
+          "id": 1,
+          "quantity": 2,
+          "name": "Product Name",
+          "price": 29.99
+        }
+      ],
+      "name": "John Doe",
+      "email": "john@example.com",
+      "address": "123 Main St"
+    }
+    ```
+  - Expected Response: `201 Created` with JSON order object:
+    ```json
+    {
+      "id": 12345,
+      "items": [...],
+      "name": "John Doe",
+      "email": "john@example.com",
+      "address": "123 Main St"
+    }
+    ```
 
 ## Testing
 

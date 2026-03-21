@@ -1,5 +1,3 @@
-const DATA_URL = new URL('../assets/data.json', import.meta.url).href
-
 type Product = {
   id: number
   name: string
@@ -17,23 +15,25 @@ type Order = {
 }
 
 export async function fetchProducts(): Promise<Product[]> {
-  const response = await fetch(DATA_URL)
+  const response = await fetch('http://localhost:3000/products')
   if (!response.ok) throw new Error('Failed to fetch products')
   return response.json()
 }
 
 export async function fetchProduct(id: string): Promise<Product> {
-  const products = await fetchProducts()
-  const numericId = Number(id)
-  const product = products.find((p) => p.id === numericId || String(p.id) === id)
-  if (!product) throw new Error('Product not found')
-  return product
+  const response = await fetch(`http://localhost:3000/products/${id}`)
+  if (!response.ok) throw new Error('Failed to fetch product')
+  return response.json()
 }
 
 export async function submitOrder(order: Omit<Order, 'id'>): Promise<Order> {
-  // In this app there is no backend, so we just simulate an order response.
-  return {
-    id: Date.now(),
-    ...order,
-  }
+  const response = await fetch('http://localhost:3000/orders', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify(order),
+  })
+  if (!response.ok) throw new Error('Failed to submit order')
+  return response.json()
 }

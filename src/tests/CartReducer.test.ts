@@ -83,7 +83,7 @@ describe('cartReducer', () => {
     const stateWithItem: CartState = {
       items: [{ id: 1, name: 'Product 1', price: 100, image: 'img.jpg', quantity: 1 }],
     }
-    const action = { type: 'UNKNOWN' as any }
+    const action = { type: 'UNKNOWN' } as { type: string }
     const newState = cartReducer(stateWithItem, action)
     expect(newState).toEqual(stateWithItem)
   })

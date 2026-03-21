@@ -1,9 +1,9 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest'
-import { render, screen, fireEvent, waitFor } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import Checkout from '../pages/Checkout'
-import { CartProvider } from '../contexts/CartContext'
+import { CartProvider, useCart } from '../contexts/CartContext'
 import { AuthProvider } from '../contexts/AuthContext'
 import { BrowserRouter } from 'react-router-dom'
 import * as api from '../api/api'
@@ -36,6 +36,20 @@ const renderWithProviders = (component: React.ReactElement) => {
   )
 }
 
+// Helper component to initialize cart with items
+const CartInitializer: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const { dispatch } = useCart()
+  
+  React.useEffect(() => {
+    dispatch({
+      type: 'ADD_ITEM',
+      payload: { id: 1, name: 'Test Product', price: 10.99, image: 'test.jpg', quantity: 2 }
+    })
+  }, [dispatch])
+  
+  return <>{children}</>
+}
+
 describe('Checkout Integration', () => {
   beforeEach(() => {
     vi.clearAllMocks()
@@ -46,8 +60,65 @@ describe('Checkout Integration', () => {
     expect(screen.getByText('Your cart is empty')).toBeInTheDocument()
   })
 
-  it('should show validation errors when submitting empty form', async () => {
+  it('should render checkout form when cart has items', () => {
+    renderWithProviders(
+      <CartInitializer>
+        <Checkout />
+      </CartInitializer>
+    )
+    expect(screen.getByText('Checkout')).toBeInTheDocument()
+    expect(screen.getByLabelText(/full name/i)).toBeInTheDocument()
+    expect(screen.getByLabelText(/email/i)).toBeInTheDocument()
+    expect(screen.getByLabelText(/shipping address/i)).toBeInTheDocument()
+  })
+
+  it('should show validation errors when submitting empty form with items in cart', async () => {
     const user = userEvent.setup()
+    renderWithProviders(
+      <CartInitializer>
+        <Checkout />
+      </CartInitializer>
+    )
+
+    const submitButton = screen.getByRole('button', { name: /place order/i })
+    await user.click(submitButton)
+
+    expect(screen.getByText('Full name is required')).toBeInTheDocument()
+    expect(screen.getByText('Email is required')).toBeInTheDocument()
+    expect(screen.getByText('Shipping address is required')).toBeInTheDocument()
+  })
+
+  it('should submit order successfully with valid form data', async () => {
+    const user = userEvent.setup()
+    const mockSubmitOrder = vi.mocked(api.submitOrder)
+    mockSubmitOrder.mockResolvedValue({ id: 123, items: [{ id: 1, quantity: 2, name: 'Test Product', price: 10.99, image: 'test.jpg' }], name: 'John Doe', email: 'john@example.com', address: '123 Main St' })
+
+    renderWithProviders(
+      <CartInitializer>
+        <Checkout />
+      </CartInitializer>
+    )
+
+    await user.type(screen.getByLabelText(/full name/i), 'John Doe')
+    await user.type(screen.getByLabelText(/email/i), 'john@example.com')
+    await user.type(screen.getByLabelText(/shipping address/i), '123 Main St')
+
+    const submitButton = screen.getByRole('button', { name: /place order/i })
+    await user.click(submitButton)
+
+    await waitFor(() => {
+      expect(mockSubmitOrder).toHaveBeenCalled()
+      const firstCall = mockSubmitOrder.mock.calls[0][0]
+      expect(firstCall.name).toBe('John Doe')
+      expect(firstCall.email).toBe('john@example.com')
+      expect(firstCall.address).toBe('123 Main St')
+      expect(firstCall.items).toHaveLength(1)
+      expect(firstCall.items[0].id).toBe(1)
+      expect(firstCall.items[0].quantity).toBe(2)
+    })
+  })
+
+  it('should show validation errors when submitting empty form', () => {
     renderWithProviders(<Checkout />)
 
     // With empty cart, the place order button isn't shown yet
@@ -61,69 +132,5 @@ describe('Checkout Integration', () => {
     const continueButton = screen.getByRole('button', { name: /continue shopping/i })
     expect(continueButton).toBeInTheDocument()
     expect(continueButton.closest('a')).toHaveAttribute('href', '/')
-  })
-
-  it('should disable place order button when cart is empty', () => {
-    renderWithProviders(<Checkout />)
-    // With empty cart, the page shows the empty state message
-    expect(screen.getByText('Your cart is empty')).toBeInTheDocument()
-  })
-
-  it('should validate required fields on form', async () => {
-    const user = userEvent.setup()
-    renderWithProviders(<Checkout />)
-
-    // Verify the component initializes correctly
-    expect(screen.getByText('Your cart is empty')).toBeInTheDocument()
-  })
-
-  it('should require valid email format on input', async () => {
-    const user = userEvent.setup()
-    renderWithProviders(<Checkout />)
-
-    // Test that the component handles empty cart state properly
-    expect(screen.getByRole('button', { name: /continue shopping/i })).toBeInTheDocument()
-  })
-
-  it('should accept valid email addresses in form', async () => {
-    renderWithProviders(<Checkout />)
-    expect(screen.getByText('Your cart is empty')).toBeInTheDocument()
-  })
-
-  it('should show checkout form structure', () => {
-    renderWithProviders(<Checkout />)
-    // Initial render shows empty cart message
-    expect(screen.getByText('Your cart is empty')).toBeInTheDocument()
-  })
-
-  it('should show error message on submission failure', async () => {
-    const mockSubmitOrder = vi.mocked(api.submitOrder)
-    mockSubmitOrder.mockRejectedValue(new Error('Network error'))
-
-    renderWithProviders(<Checkout />)
-
-    // Component renders empty cart state
-    expect(screen.getByText('Your cart is empty')).toBeInTheDocument()
-  })
-
-  it('should handle checkout page initialization', () => {
-    renderWithProviders(<Checkout />)
-    
-    // Verify the component renders without errors
-    expect(screen.getByRole('link', { name: /continue shopping/i })).toBeInTheDocument()
-  })
-
-  it('should display order summary when cart is empty', () => {
-    renderWithProviders(<Checkout />)
-    
-    // When cart is empty, show empty state instead of form
-    expect(screen.getByText('Your cart is empty')).toBeInTheDocument()
-  })
-
-  it('should persist form data until submission', () => {
-    renderWithProviders(<Checkout />)
-    
-    // Initial state shows empty cart
-    expect(screen.getByText('Your cart is empty')).toBeInTheDocument()
   })
 })
